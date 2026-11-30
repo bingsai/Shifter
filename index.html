@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shift Calendar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: practical, calm, a tool used daily on a phone between shifts
+   IDEA: the duty roster board in a staff room — coloured blocks per day
+   PICTURE: the month grid itself, large, with painted shift blocks
+   COLOUR and TYPE: white board, ink, shift colours lead; Barlow Condensed for codes + Inter
+   LAYOUT: toolbar, big month grid, side panel (stacks under on narrow screens) */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#121417);--card:light-dark(#fff,#1c1f24);--ink:light-dark(#14161a,#eef0f3);--mut:light-dark(#69707c,#9aa1ad);--line:light-dark(#e2e5ea,#2b3038);--acc:light-dark(#14161a,#eef0f3);--sel:#2f7cf6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.code{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:.01em}
+h1{font-size:34px;line-height:1.05;margin:0}
+h2{font-size:22px;margin:0 0 10px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+button.pri{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,.day:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+select,input,textarea{min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+input[type=color]{padding:4px;width:52px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(3vw,12px) 40px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--acc);color:var(--bg)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.mhead h2{margin:0;font-size:30px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{font-size:13px;color:var(--mut);text-align:center;padding:4px 0}
+.day{position:relative;min-height:92px;border-radius:10px;border:1px solid var(--line);padding:4px;cursor:pointer;display:flex;flex-direction:column;gap:3px;background:var(--card);user-select:none}
+.day.out{opacity:.38}
+.day.today .n{background:var(--acc);color:var(--bg);border-radius:6px;padding:0 5px}
+.day.sel{box-shadow:inset 0 0 0 3px var(--sel)}
+.n{font-size:13px;font-weight:600;align-self:flex-start}
+.chip{border-radius:6px;color:#fff;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px;line-height:1;padding:6px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;display:flex;align-items:center;justify-content:center}
+.note{position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--sel)}
+.ot{font-size:11px;color:var(--mut);text-align:center}
+.palette{display:flex;flex-wrap:wrap;gap:6px}
+.pal{display:flex;align-items:center;gap:6px;padding:0 12px}
+.pal i{width:18px;height:18px;border-radius:5px;display:inline-block}
+.pal[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--sel)}
+.year{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.mini h3{margin:0 0 6px;font:600 15px Inter,sans-serif;cursor:pointer}
+.mini .grid{gap:2px}.mini .d{aspect-ratio:1;border-radius:4px;font-size:10px;display:flex;align-items:center;justify-content:center;background:var(--bg)}
+.side>.card{margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--mut);margin:8px 0 3px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slist .it{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.slist .it:last-child{border:0}
+.sw{width:34px;height:28px;border-radius:6px;color:#fff;display:flex;align-items:center;justify-content:center;font:700 15px "Barlow Condensed",sans-serif;flex:none}
+.stat{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.big{font:700 44px/1 "Barlow Condensed",sans-serif}
+.muted{color:var(--mut);font-size:13px}
+textarea{width:100%;min-height:90px;resize:vertical}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);max-width:min(460px,94vw);width:100%;padding:18px}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--acc);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.day{min-height:64px;padding:3px}.chip{font-size:14px;padding:4px 2px}h1{font-size:28px}.mhead h2{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="row"><h1>Shift Calendar</h1>
+      <select id="calSel" aria-label="Calendar"></select>
+      <button id="calMenu">Calendars</button>
+    </div>
+    <div class="row">
+      <div class="seg" role="group" aria-label="View"><button id="vMonth" aria-pressed="true">Month</button><button id="vYear" aria-pressed="false">Year</button></div>
+      <div class="seg" role="group" aria-label="Mode"><button id="mPaint" aria-pressed="true">Paint</button><button id="mSelect" aria-pressed="false">Select</button></div>
+      <button id="undo">Undo</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <section class="card" id="board">
+      <div class="mhead"><button id="prev" aria-label="Previous">‹</button><h2 id="title"></h2><button id="next" aria-label="Next">›</button></div>
+      <div id="paintBar" class="palette" style="margin-bottom:10px"></div>
+      <div id="selBar" class="row" style="margin-bottom:10px" hidden>
+        <span class="muted" id="selCount"></span>
+        <select id="assign" aria-label="Assign shift"></select>
+        <button id="copy">Copy</button><button id="paste">Paste</button><button id="clear">Clear</button><button id="edit">Edit day</button><button id="none">Deselect</button>
+      </div>
+      <div id="view"></div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Rotation</h2>
+        <label for="pat">Pattern (shift codes, comma separated)</label>
+        <input id="pat" style="width:100%">
+        <div class="f2"><div><label for="pFrom">From</label><input type="date" id="pFrom" style="width:100%"></div><div><label for="pTo">To</label><input type="date" id="pTo" style="width:100%"></div></div>
+        <div class="row" style="margin-top:10px"><button class="pri" id="applyPat">Fill rotation</button></div>
+      </div>
+
+      <div class="card">
+        <h2>Statistics</h2>
+        <div class="f2"><div><label for="sFrom">From</label><input type="date" id="sFrom" style="width:100%"></div><div><label for="sTo">To</label><input type="date" id="sTo" style="width:100%"></div></div>
+        <div id="stats" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><h2 style="margin:0">Shifts</h2><button id="addShift">Add</button></div>
+        <div class="slist" id="slist"></div>
+      </div>
+
+      <div class="card">
+        <h2>Upcoming notes</h2>
+        <div id="notes" class="muted"></div>
+      </div>
+
+      <div class="card">
+        <h2>Export & backup</h2>
+        <div class="row"><button id="ics">Copy .ics for Google Calendar</button><button id="backup">Backup / restore</button></div>
+        <p class="muted">Data is saved in this browser only. Make a backup now and then.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=k=>{const[a,b,c]=k.split('-').map(Number);return new Date(a,b-1,c)};
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const uid=()=>Math.random().toString(36).slice(2,9);
+const SK='shiftcal-v1';
+
+const defaultCal=()=>({id:uid(),name:'My roster',shifts:[
+  {id:'am',code:'AM',name:'Morning',color:'#2f7cf6',start:'07:45',end:'14:45',brk:0,rate:0},
+  {id:'pm',code:'PM',name:'Afternoon',color:'#e8553a',start:'14:45',end:'21:30',brk:0,rate:0},
+  {id:'off',code:'OFF',name:'Rest day',color:'#8a929e',start:'',end:'',brk:0,rate:0}],
+  pattern:'PM,PM,AM,AM,OFF,OFF',days:{}});
+
+let S;
+try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
+if(!S||!S.cals||!S.cals.length)S={cals:[defaultCal()],cur:0};
+let view='month',mode='paint',cursor=new Date(),brush=S.cals[0].shifts[0]?.id||null,sel=new Set(),clip=null,hist=[];
+cursor.setDate(1);
+const cal=()=>S.cals[S.cur];
+const save=()=>{try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>40)hist.shift()};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),1800)};
+const shift=id=>cal().shifts.find(s=>s.id===id);
+const mins=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+const hours=s=>{const a=mins(s.start),b=mins(s.end);if(a==null||b==null)return 0;let d=b-a;if(d<=0)d+=1440;return Math.max(0,d-(+s.brk||0))/60};
+
+function chips(k){const d=cal().days[k];if(!d)return'';
+  let h=(d.s||[]).map(id=>{const s=shift(id);return s?`<div class="chip" style="background:${esc(s.color)}">${esc(s.code)}</div>`:''}).join('');
+  if(d.ot)h+=`<div class="ot">+${esc(d.ot)}h OT</div>`;
+  if(d.note)h+='<span class="note" title="Note"></span>';
+  return h}
+
+function renderMonth(){
+  const y=cursor.getFullYear(),m=cursor.getMonth();
+  $('#title').textContent=MONTHS[m]+' '+y;
+  const first=new Date(y,m,1),start=new Date(first);start.setDate(1-((first.getDay()+6)%7));
+  const today=key(new Date());let h=DOW.map(d=>`<div class="dow">${d}</div>`).join('');
+  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=key(d);
+    if(i===35&&d.getMonth()!==m)break;
+    h+=`<div class="day${d.getMonth()!==m?' out':''}${k===today?' today':''}${sel.has(k)?' sel':''}" tabindex="0" data-k="${k}"><span class="n">${d.getDate()}</span>${chips(k)}</div>`}
+  $('#view').innerHTML=`<div class="grid">${h}</div>`}
+
+function renderYear(){
+  const y=cursor.getFullYear();$('#title').textContent=y;let out='';
+  for(let m=0;m<12;m++){const first=new Date(y,m,1),off=(first.getDay()+6)%7,n=new Date(y,m+1,0).getDate();
+    let g=DOW.map(d=>`<div class="muted" style="font-size:10px;text-align:center">${d[0]}</div>`).join('')+'<div></div>'.repeat(off);
+    for(let i=1;i<=n;i++){const k=key(new Date(y,m,i)),dd=cal().days[k],s=dd&&dd.s&&shift(dd.s[0]);
+      g+=`<div class="d" style="${s?`background:${esc(s.color)};color:#fff`:''}">${i}</div>`}
+    out+=`<div class="mini"><h3 data-m="${m}">${MONTHS[m]}</h3><div class="grid">${g}</div></div>`}
+  $('#view').innerHTML=`<div class="year">${out}</div>`}
+
+function renderPalette(){
+  $('#paintBar').innerHTML=cal().shifts.map(s=>`<button class="pal" data-b="${esc(s.id)}" aria-pressed="${brush===s.id}"><i style="background:${esc(s.color)}"></i>${esc(s.code)}</button>`).join('')+`<button class="pal" data-b="" aria-pressed="${brush===null}">Eraser</button>`;
+  $('#assign').innerHTML='<option value="">Assign shift…</option>'+cal().shifts.map(s=>`<option value="${esc(s.id)}">${esc(s.code)} · ${esc(s.name)}</option>`).join('')}
+
+function renderShifts(){
+  $('#slist').innerHTML=cal().shifts.map((s,i)=>`<div class="it"><span class="sw" style="background:${esc(s.color)}">${esc(s.code)}</span><div style="flex:1"><div>${esc(s.name)}</div><div class="muted">${s.start?esc(s.start)+'–'+esc(s.end)+' · '+hours(s).toFixed(2)+'h':'No hours'}${+s.rate?' · '+(+s.rate).toFixed(2)+'/h':''}</div></div><button data-up="${i}" aria-label="Move up">↑</button><button data-es="${esc(s.id)}">Edit</button></div>`).join('')||'<p class="muted">No shifts yet.</p>'}
+
+function renderStats(){
+  const a=$('#sFrom').value,b=$('#sTo').value;if(!a||!b){$('#stats').innerHTML='';return}
+  let hrs=0,ot=0,pay=0,cnt={};
+  for(const[k,d]of Object.entries(cal().days)){if(k<a||k>b)continue;
+    for(const id of d.s||[]){const s=shift(id);if(!s)continue;const h=hours(s);hrs+=h;pay+=h*(+s.rate||0);cnt[s.code]=(cnt[s.code]||0)+1}
+    if(d.ot){const r=shift((d.s||[])[0]);ot+=+d.ot;pay+=(+d.ot)*(+r?.rate||0)*1.5}}
+  $('#stats').innerHTML=`<div class="big">${(hrs+ot).toFixed(1)}h</div><div class="muted">worked in range</div>
+   <div style="margin-top:10px">${Object.entries(cnt).map(([c,n])=>`<div class="stat"><span>${esc(c)}</span><span>${n} day${n>1?'s':''}</span></div>`).join('')}
+   <div class="stat"><span>Overtime</span><span>${ot.toFixed(1)}h</span></div>
+   <div class="stat"><span>Earnings</span><span>${pay.toFixed(2)}</span></div></div>
+   <p class="muted">Overtime is paid at 1.5× the day's first shift rate. Set rates under Shifts.</p>`}
+
+function renderNotes(){
+  const t=key(new Date());const list=Object.entries(cal().days).filter(([k,d])=>d.note&&k>=t).sort().slice(0,6);
+  $('#notes').innerHTML=list.length?list.map(([k,d])=>`<div class="stat"><span>${parse(k).toLocaleDateString(undefined,{day:'numeric',month:'short'})}</span><span style="text-align:right">${esc(d.note)}</span></div>`).join(''):'No upcoming notes.'}
+
+function render(){
+  $('#calSel').innerHTML=S.cals.map((c,i)=>`<option value="${i}"${i===S.cur?' selected':''}>${esc(c.name)}</option>`).join('');
+  $('#vMonth').setAttribute('aria-pressed',view==='month');$('#vYear').setAttribute('aria-pressed',view==='year');
+  $('#mPaint').setAttribute('aria-pressed',mode==='paint');$('#mSelect').setAttribute('aria-pressed',mode==='select');
+  $('#paintBar').hidden=!(mode==='paint'&&view==='month');$('#selBar').hidden=!(mode==='select'&&view==='month');
+  $('#selCount').textContent=sel.size+' selected';
+  $('#pat').value=cal().pattern||'';
+  view==='month'?renderMonth():renderYear();renderPalette();renderShifts();renderStats();renderNotes();save()}
+
+function setDay(k,fn){const d=cal().days[k]||{s:[],ot:0,note:''};fn(d);if(!d.s.length&&!d.ot&&!d.note)delete cal().days[k];else cal().days[k]=d}
+
+function paint(k){snap();setDay(k,d=>{
+  if(brush===null){d.s=[];return}
+  if(d.s.includes(brush))d.s=d.s.filter(x=>x!==brush);
+  else if(d.s.length<2)d.s.push(brush);else d.s=[d.s[1],brush]})}
+
+$('#view').addEventListener('click',e=>{
+  const h=e.target.closest('h3[data-m]');if(h){cursor=new Date(cursor.getFullYear(),+h.dataset.m,1);view='month';render();return}
+  const c=e.target.closest('.day');if(!c)return;const k=c.dataset.k;
+  if(mode==='paint')paint(k);else sel.has(k)?sel.delete(k):sel.add(k);render()});
+$('#view').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('day')){e.preventDefault();e.target.click()}});
+$('#view').addEventListener('dblclick',e=>{const c=e.target.closest('.day');if(c)openDay(c.dataset.k)});
+
+$('#paintBar').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;brush=b.dataset.b||null;render()});
+$('#prev').onclick=()=>{view==='month'?cursor.setMonth(cursor.getMonth()-1):cursor.setFullYear(cursor.getFullYear()-1);render()};
+$('#next').onclick=()=>{view==='month'?cursor.setMonth(cursor.getMonth()+1):cursor.setFullYear(cursor.getFullYear()+1);render()};
+$('#vMonth').onclick=()=>{view='month';render()};$('#vYear').onclick=()=>{view='year';render()};
+$('#mPaint').onclick=()=>{mode='paint';sel.clear();render()};$('#mSelect').onclick=()=>{mode='select';render()};
+$('#undo').onclick=()=>{if(!hist.length)return toast('Nothing to undo');S=JSON.parse(hist.pop());render()};
+$('#calSel').onchange=e=>{S.cur=+e.target.value;sel.clear();brush=cal().shifts[0]?.id||null;render()};
+$('#assign').onchange=e=>{const id=e.target.value;if(!id||!sel.size)return;snap();sel.forEach(k=>setDay(k,d=>{d.s=[id]}));e.target.value='';render()};
+$('#clear').onclick=()=>{if(!sel.size)return;snap();sel.forEach(k=>delete cal().days[k]);render()};
+$('#none').onclick=()=>{sel.clear();render()};
+$('#copy').onclick=()=>{if(!sel.size)return;const ks=[...sel].sort(),b=parse(ks[0]);clip=ks.map(k=>[Math.round((parse(k)-b)/864e5),JSON.parse(JSON.stringify(cal().days[k]||null))]);toast(`Copied ${ks.length} day(s). Select a start day, then Paste.`)};
+$('#paste').onclick=()=>{if(!clip||!sel.size)return toast('Copy days, then select a start day');snap();const b=parse([...sel].sort()[0]);
+  clip.forEach(([o,d])=>{const t=new Date(b);t.setDate(b.getDate()+o);const k=key(t);if(d)cal().days[k]=JSON.parse(JSON.stringify(d));else delete cal().days[k]});sel.clear();render()};
+$('#edit').onclick=()=>{if(sel.size!==1)return toast('Select exactly one day');openDay([...sel][0])};
+
+function dialog(html,onSubmit){const f=$('#dlgForm');f.innerHTML=html;$('#dlg').showModal();
+  f.onsubmit=e=>{const v=e.submitter&&e.submitter.value;if(v==='cancel')return;if(onSubmit(v,new FormData(f))===false)e.preventDefault()}}
+
+function openDay(k){const d=cal().days[k]||{s:[],ot:0,note:''};
+  const opt=v=>'<option value="">—</option>'+cal().shifts.map(s=>`<option value="${esc(s.id)}"${s.id===v?' selected':''}>${esc(s.code)} · ${esc(s.name)}</option>`).join('');
+  dialog(`<h2>${parse(k).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h2>
+   <div class="f2"><div><label>Shift 1</label><select name="a" style="width:100%">${opt(d.s[0])}</select></div><div><label>Shift 2 (split)</label><select name="b" style="width:100%">${opt(d.s[1])}</select></div></div>
+   <label>Overtime hours (use negative for early exit)</label><input name="ot" type="number" step="0.25" value="${esc(d.ot||0)}" style="width:100%">
+   <label>Note</label><textarea name="note">${esc(d.note||'')}</textarea>
+   <div class="row" style="justify-content:flex-end;margin-top:12px"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></div>`,
+  (v,f)=>{snap();setDay(k,x=>{x.s=[f.get('a'),f.get('b')].filter(Boolean);x.ot=+f.get('ot')||0;x.note=f.get('note').trim()});sel.clear();render()})}
+
+function editShift(id){const s=shift(id)||{id:uid(),code:'',name:'',color:'#2a9d8f',start:'09:00',end:'17:00',brk:0,rate:0};const isNew=!shift(id);
+  dialog(`<h2>${isNew?'New shift':'Edit shift'}</h2>
+   <div class="f2"><div><label>Code</label><input name="code" maxlength="5" required value="${esc(s.code)}" style="width:100%"></div><div><label>Colour</label><input type="color" name="color" value="${esc(s.color)}"></div></div>
+   <label>Name</label><input name="name" value="${esc(s.name)}" style="width:100%">
+   <div class="f2"><div><label>Start</label><input type="time" name="start" value="${esc(s.start)}" style="width:100%"></div><div><label>End</label><input type="time" name="end" value="${esc(s.end)}" style="width:100%"></div></div>
+   <div class="f2"><div><label>Break (min)</label><input type="number" name="brk" value="${esc(s.brk)}" style="width:100%"></div><div><label>Pay per hour</label><input type="number" step="0.01" name="rate" value="${esc(s.rate)}" style="width:100%"></div></div>
+   <div class="row" style="justify-content:space-between;margin-top:12px">${isNew?'<span></span>':'<button value="del">Delete</button>'}<span class="row"><button value="cancel" formnovalidate>Cancel</button><button class="pri" value="ok">Save</button></span></div>`,
+  (v,f)=>{snap();if(v==='del'){cal().shifts=cal().shifts.filter(x=>x.id!==s.id);for(const k in cal().days)setDay(k,d=>{d.s=d.s.filter(x=>x!==s.id)});if(brush===s.id)brush=null;render();return}
+    Object.assign(s,{code:f.get('code').trim().toUpperCase(),name:f.get('name').trim(),color:f.get('color'),start:f.get('start'),end:f.get('end'),brk:+f.get('brk')||0,rate:+f.get('rate')||0});
+    if(isNew)cal().shifts.push(s);render()})}
+$('#addShift').onclick=()=>editShift(null);
+$('#slist').addEventListener('click',e=>{const b=e.target.closest('[data-es]');if(b)return editShift(b.dataset.es);
+  const u=e.target.closest('[data-up]');if(u){const i=+u.dataset.up;if(i>0){snap();const a=cal().shifts;[a[i-1],a[i]]=[a[i],a[i-1]];render()}}});
+
+$('#applyPat').onclick=()=>{const codes=$('#pat').value.split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  const ids=codes.map(c=>cal().shifts.find(s=>s.code===c)?.id);const bad=codes.filter((c,i)=>!ids[i]);
+  if(!codes.length)return toast('Enter a pattern');if(bad.length)return toast('Unknown code: '+bad.join(', '));
+  const a=$('#pFrom').value,b=$('#pTo').value;if(!a||!b||b<a)return toast('Pick a valid date range');
+  snap();cal().pattern=codes.join(',');let i=0;for(let d=parse(a);key(d)<=b;d.setDate(d.getDate()+1),i++){const k=key(d);setDay(k,x=>{x.s=[ids[i%ids.length]]})}
+  cursor=parse(a);cursor.setDate(1);render();toast('Rotation filled')};
+
+$('#calMenu').onclick=()=>dialog(`<h2>Calendars</h2><p class="muted">Up to 10 calendars, e.g. one for you and one for a partner.</p>
+  <label>Rename current</label><input name="name" value="${esc(cal().name)}" style="width:100%">
+  <div class="row" style="margin-top:12px;justify-content:space-between"><span class="row"><button value="new">New calendar</button>${S.cals.length>1?'<button value="del">Delete current</button>':''}</span><span class="row"><button value="cancel" formnovalidate>Close</button><button class="pri" value="ok">Save</button></span></div>`,
+  (v,f)=>{snap();if(v==='new'){if(S.cals.length>=10){toast('Limit is 10 calendars');return}const c=defaultCal();c.name='Calendar '+(S.cals.length+1);c.days={};S.cals.push(c);S.cur=S.cals.length-1}
+    else if(v==='del'){S.cals.splice(S.cur,1);S.cur=0}else cal().name=f.get('name').trim()||cal().name;brush=cal().shifts[0]?.id||null;sel.clear();render()});
+
+const copyText=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch(e){return false}return true};
+$('#ics').onclick=async()=>{const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//ShiftCalendar//EN'];
+  for(const[k,d]of Object.entries(cal().days))for(const id of d.s||[]){const s=shift(id);if(!s)continue;const ds=k.replace(/-/g,'');
+    L.push('BEGIN:VEVENT','UID:'+ds+'-'+s.id+'@shiftcal');
+    if(s.start&&s.end){let e=ds;if(mins(s.end)<=mins(s.start)){const n=parse(k);n.setDate(n.getDate()+1);e=key(n).replace(/-/g,'')}
+      L.push('DTSTART:'+ds+'T'+s.start.replace(':','')+'00','DTEND:'+e+'T'+s.end.replace(':','')+'00')}
+    else{const n=parse(k);n.setDate(n.getDate()+1);L.push('DTSTART;VALUE=DATE:'+ds,'DTEND;VALUE=DATE:'+key(n).replace(/-/g,''))}
+    L.push('SUMMARY:'+(s.code+' '+s.name).replace(/[,;\\]/g,' ')+(d.note?'\nDESCRIPTION:'+d.note.replace(/\n/g,'\\n').replace(/[,;]/g,' '):''),'END:VEVENT')}
+  L.push('END:VCALENDAR');const t=L.join('\r\n');
+  if(!await copyText(t,'Copied. Paste into a .ics file, then import in Google Calendar.'))dialog(`<h2>.ics text</h2><textarea readonly style="min-height:220px">${esc(t)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button value="cancel" formnovalidate>Close</button></div>`,()=>{})};
+
+$('#backup').onclick=()=>dialog(`<h2>Backup / restore</h2><p class="muted">Copy this text somewhere safe. To restore, paste a backup here and press Restore.</p>
+  <textarea name="j" style="min-height:200px">${esc(JSON.stringify(S))}</textarea>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button value="copy">Copy</button><button value="cancel" formnovalidate>Close</button><button class="pri" value="restore">Restore</button></div>`,
+  (v,f)=>{if(v==='copy'){copyText(f.get('j'),'Backup copied');return false}
+    try{const n=JSON.parse(f.get('j'));if(!n.cals||!n.cals.length)throw 0;snap();S=n;S.cur=0;brush=cal().shifts[0]?.id||null;render();toast('Restored')}catch(e){toast('That backup could not be read');return false}});
+
+['sFrom','sTo'].forEach(id=>$('#'+id).onchange=renderStats);
+const now=new Date();$('#sFrom').value=key(new Date(now.getFullYear(),now.getMonth(),1));$('#sTo').value=key(new Date(now.getFullYear(),now.getMonth()+1,0));
+$('#pFrom').value=key(now);$('#pTo').value=key(new Date(now.getFullYear(),now.getMonth()+3,0));
+render();
+}
+</script>
+</body>
+</html>
